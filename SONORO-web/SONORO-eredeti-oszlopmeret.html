@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SONORO — A saját hangunk érzékelése</title>
+  <style>
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; min-height: 100vh; background: #000; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+    /* A Coolvetica fájlja a projekt fonts mappájában legyen. */
+    @font-face {
+      font-family: 'Coolvetica';
+      src: url('./fonts/Coolvetica-Regular.otf') format('opentype');
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+    #waveform { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; opacity: .43; pointer-events: none; }
+    .container { position: relative; z-index: 1; width: min(96%, 1600px); margin: 0 auto; padding: 10px 0 12px; }
+    .brand-title {
+      margin: 0 0 12px;
+      text-align: center;
+      font-family: 'Coolvetica', Arial, sans-serif;
+      font-size: clamp(32px, 3.8vw, 56px);
+      font-style: normal;
+      font-weight: 400;
+      letter-spacing: .12em;
+      line-height: 1.05;
+      color: #fff;
+    }
+    /* Technikai státusz: nem látszik, de képernyőolvasó számára elérhető. */
+    #status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+    .panel { min-width: 0; padding: clamp(22px, 3vw, 44px); border: 1px solid rgba(255,255,255,.32); border-radius: 18px; background: rgba(0,0,0,.73); backdrop-filter: blur(3px); box-shadow: 0 0 28px rgba(255,255,255,.07); }
+    .panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 400; letter-spacing: 2px; color: #fff; }
+    #readingText { font-size: clamp(20px, 1.1vw, 15px); line-height: 1.6; text-align: justify; text-align-last: left; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+    #readingText p { margin: 0 0 11px; }
+    #readingText p:last-child { margin-bottom: 0; }
+    .transcript-panel { display: flex; flex-direction: column; min-height: 640px; }
+    #transcript { flex: 0 1 auto; font-size: clamp(14px, 1.25vw, 18px); line-height: 1.52; color: #fff; white-space: pre-wrap; overflow-wrap: anywhere; text-shadow: 0 0 12px rgba(255,255,255,.22); }
+    .cursor { display: inline-block; flex: 0 0 2px; width: 2px; height: 1em; vertical-align: -.12em; background: #fff; margin-left: 5px; box-shadow: 0 0 8px rgba(255,255,255,.8); animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .transcript-area { position: relative; display: flex; align-items: flex-start; flex: 1; min-height: 250px; }
+    @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } .transcript-panel { min-height: 360px; } .container { width: 94%; } }
+    @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+
+  </style>
+</head>
+<body>
+  <canvas id="waveform" aria-hidden="true"></canvas>
+  <main class="container">
+    <h1 class="brand-title">SONORO</h1>
+    <div id="status" role="status">MIKROFON INDÍTÁSA...</div>
+    <div class="columns">
+      <article class="panel">
+        <h2>A SAJÁT HANGUNK ÉRZÉKELÉSE</h2>
+        <div id="readingText">
+          <p>Saját hangunk érzékelése összetett élettani és pszichológiai folyamat, amely eltér attól, ahogyan mások hangját észleljük. Beszéd közben a hangszalagok rezgése által létrehozott hang két különböző úton jut el a belső fülbe: légvezetés és csontvezetés útján. A légvezetés során a hanghullámok a külső hallójáraton és a középfülön keresztül továbbítódnak, míg a csontvezetés esetében a rezgések a koponya csontjain keresztül érik el a belső fület. E két mechanizmus együttes működése sajátos hangélményt eredményez, amelyben a mélyebb frekvenciák hangsúlyosabban jelenhetnek meg.</p>
+          <p>Amikor saját hangunkat hangfelvételről halljuk vissza, a csontvezetésből származó összetevő hiányzik, ezért hangunkat gyakran magasabbnak, vékonyabbnak vagy idegenebbnek érzékeljük. Az eltérés nem csupán akusztikai, hanem pszichológiai eredetű is. Az egyénben kialakul egy belső reprezentáció saját hangjáról, amely szorosan kapcsolódik az önészleléshez, az énképhez és az identitáshoz. A megszokott hangélmény és a külső forrásból visszahallott hang közötti különbség ezért akár kellemetlen érzést vagy bizonytalanságot is kiválthat.</p>
+          <p>A saját hang érzékelésében az auditív visszacsatolásnak is jelentős szerepe van, amely lehetővé teszi a beszéd hangerejének, hangmagasságának és artikulációjának folyamatos szabályozását. A hang tehát nem pusztán a verbális kommunikáció eszköze, hanem az önazonosság és az önkifejezés meghatározó eleme is. Saját hangunk észlelése olyan szubjektív tapasztalat, amelyben a fizikai rezgések, az idegrendszeri feldolgozás és a pszichológiai tényezők együttesen alakítják ki a hallott hangélményt.</p>
+        </div>
+      </article>
+      <section class="panel transcript-panel" aria-label="Élő beszédátirat">
+        <h2>FELISMERT FELOLVASÁS</h2>
+        <div class="transcript-area">
+          <div id="transcript" aria-live="off"></div><span class="cursor" aria-hidden="true"></span>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const canvas = document.getElementById('waveform');
+    const ctx = canvas.getContext('2d');
+    const statusElement = document.getElementById('status');
+    const readingText = document.getElementById('readingText');
+    const transcriptElement = document.getElementById('transcript');
+
+    const TYPE_INTERVAL_MS = 24; // Betűnkénti gépelés sebessége
+    const ERASE_DELAY_MS = 30000;
+    const ERASE_DURATION_MS = 2300;
+    const ERASE_FRAME_MS = 20;
+    const INACTIVITY_RESET = false; // A törlés csak a szöveg végének felismerésekor indul.
+
+    let audioContext, analyser, audioData;
+    let microphoneStarted = false, microphoneStarting = false;
+    let recognition, recognitionRunning = false, recognitionStarting = false;
+    let recognitionEnabled = true, restartTimer = null;
+    let eraseDelayTimer = null, eraseTimer = null;
+    let finished = false, erasing = false;
+    // A jobb oldalon kizárólag a bal oldali cikkből vett szavakat írjuk ki.
+    // A böngésző által felismert, de a cikkbe nem illő beszédet eldobjuk.
+    const sourceWords = readingText.textContent.match(/[^\s]+/gu) || [];
+    function normalizeWord(word) {
+      return word.toLocaleLowerCase('hu-HU').normalize('NFC')
+        .replace(/[^\p{L}\p{N}]/gu, '');
+    }
+    function tokenize(text) {
+      return (text.match(/[\p{L}\p{N}]+/gu) || []).map(normalizeWord).filter(Boolean);
+    }
+    const articleWords = sourceWords.map((text) => ({ text, normalized: normalizeWord(text) }));
+    let confirmedMatches = [];
+    let confirmedPosition = 0;
+    let sessionBaseMatches = [];
+    let sessionBasePosition = 0;
+    let visibleText = '';
+    let targetText = '';
+    let typingTimer = null;
+
+    function wordsMatch(spoken, expected) {
+      if (spoken === expected) return true;
+      // A beszédfelismerő apró rag- és szóvég-eltéréseit csak hosszabb szavaknál toleráljuk.
+      if (spoken.length >= 6 && expected.length >= 6) {
+        const shorter = spoken.length < expected.length ? spoken : expected;
+        const longer = spoken.length >= expected.length ? spoken : expected;
+        return shorter.length / longer.length >= 0.83 && longer.startsWith(shorter);
+      }
+      return false;
+    }
+
+    function alignRecognized(spokenWords, startPosition, previousMatches) {
+      let position = startPosition;
+      const matched = [...previousMatches];
+      for (let i = 0; i < spokenWords.length && position < articleWords.length; i++) {
+        const spoken = spokenWords[i];
+        if (wordsMatch(spoken, articleWords[position].normalized)) {
+          matched.push(position++);
+          continue;
+        }
+        // Legfeljebb 6 kihagyott cikkszót engedünk; azokat NEM írjuk ki.
+        // Átugráshoz két egymást követő bizonyító szót kérünk,
+        // így a véletlenül elhangzó gyakori szavak nem léptetik tovább az olvasást.
+        if (i + 1 >= spokenWords.length) continue;
+        let found = -1;
+        for (let j = position + 1; j <= Math.min(position + 6, articleWords.length - 2); j++) {
+          if (wordsMatch(spoken, articleWords[j].normalized) &&
+              wordsMatch(spokenWords[i + 1], articleWords[j + 1].normalized)) {
+            found = j;
+            break;
+          }
+        }
+        if (found >= 0) {
+          matched.push(found);
+          position = found + 1;
+        }
+      }
+      return { matched, position };
+    }
+
+    function matchedText(matches) {
+      // Mindig a BAL oldali cikk eredeti szavait (és írásjeleit) használjuk.
+      return matches.map(index => articleWords[index].text).join(' ');
+    }
+    // A Google részleges eredményei gyakran változnak. Az új karaktereket
+    // sorban gépeljük, a korrekciókat a közös szövegelejtől kezeljük.
+    function updateTypingTarget(text) {
+      targetText = text;
+      if (finished || erasing) return;
+      if (typingTimer === null) {
+        typingTimer = setInterval(typeNextCharacter, TYPE_INTERVAL_MS);
+      }
+    }
+
+    function typeNextCharacter() {
+      if (erasing) { stopTyping(); return; }
+      if (visibleText === targetText) {
+        stopTyping();
+        return;
+      }
+      const current = Array.from(visibleText);
+      const target = Array.from(targetText);
+      let prefix = 0;
+      while (prefix < current.length && prefix < target.length &&
+             current[prefix] === target[prefix]) prefix++;
+      if (prefix < current.length) {
+        // Az ideiglenes felismerés megváltozott: csak az eltérő végét igazítjuk.
+        current.pop();
+      } else if (prefix < target.length) {
+        current.push(target[prefix]);
+      }
+      visibleText = current.join('');
+      transcriptElement.textContent = visibleText;
+    }
+
+    function stopTyping() {
+      if (typingTimer !== null) {
+        clearInterval(typingTimer);
+        typingTimer = null;
+      }
+    }
+
+    function renderMatches(matches) {
+      updateTypingTarget(matchedText(matches));
+    }
+    function isReadingComplete(matches) {
+      // A legutolsó szavakat valóban fel kellett ismerni;
+      // önmagában az, hogy beszélnek, nem indít törlést.
+      if (matches.length < 8 || matches.at(-1) !== articleWords.length - 1) return false;
+      const recent = new Set(matches.slice(-10));
+      return Array.from({length: 5}, (_, k) => articleWords.length - 5 + k)
+        .filter(index => recent.has(index)).length >= 4;
+    }
+
+    function onReadingFinished() {
+      if (finished || erasing) return;
+      finished = true;
+      clearTimeout(restartTimer);
+      // Előbb végiggépeljük a már felismert szöveget.
+      targetText = matchedText(confirmedMatches);
+      if (!typingTimer && visibleText !== targetText) {
+        typingTimer = setInterval(typeNextCharacter, TYPE_INTERVAL_MS);
+      }
+      statusElement.textContent = '● FELOLVASÁS VÉGE – TÖRLÉS 30 MÁSODPERC MÚLVA';
+      if (recognitionRunning || recognitionStarting) {
+        try { recognition.abort(); } catch (e) { console.warn(e); }
+      }
+      eraseDelayTimer = setTimeout(startErasing, ERASE_DELAY_MS);
+    }
+
+    function startErasing() {
+      eraseDelayTimer = null;
+      if (!finished || erasing) return;
+      erasing = true;
+      stopTyping();
+      // Ha nagyon sok szöveg maradt a gépelési sorban, a törlés előtt befejezzük.
+      visibleText = targetText;
+      transcriptElement.textContent = visibleText;
+      statusElement.textContent = '● AZ ÁTIRAT TÖRLÉSE...';
+      const chars = Array.from(visibleText);
+      if (!chars.length) { resetAfterErase(); return; }
+      const steps = Math.max(1, Math.ceil(ERASE_DURATION_MS / ERASE_FRAME_MS));
+      let frame = 0;
+      eraseTimer = setInterval(() => {
+        frame++;
+        const remaining = Math.max(0, chars.length - Math.ceil(chars.length * frame / steps));
+        transcriptElement.textContent = chars.slice(0, remaining).join('');
+        if (remaining === 0) {
+          clearInterval(eraseTimer);
+          eraseTimer = null;
+          resetAfterErase();
+        }
+      }, ERASE_FRAME_MS);
+    }
+
+    function resetAfterErase() {
+      stopTyping();
+      targetText = '';
+      visibleText = '';
+      transcriptElement.textContent = '';
+      confirmedMatches = [];
+      confirmedPosition = 0;
+      sessionBaseMatches = [];
+      sessionBasePosition = 0;
+      finished = false;
+      erasing = false;
+      statusElement.textContent = '● KÉSZEN ÁLL AZ ÚJ FELOLVASÁSRA';
+      scheduleRestart(600);
+    }
+
+    function scheduleRestart(delay = 600) {
+      if (!recognitionEnabled || finished || erasing || recognitionRunning || recognitionStarting) return;
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(startRecognition, delay);
+    }
+
+    function startRecognition() {
+      if (!recognition || !recognitionEnabled || finished || erasing || recognitionRunning || recognitionStarting) return;
+      clearTimeout(restartTimer);
+      try {
+        // A böngésző új munkamenete nem írja felül a régi átiratot.
+        sessionBaseMatches = [...confirmedMatches];
+        sessionBasePosition = confirmedPosition;
+        recognitionStarting = true;
+        recognition.start();
+      } catch (error) {
+        recognitionStarting = false;
+        console.error('Beszédfelismerés indítása:', error);
+        scheduleRestart(1200);
+      }
+    }
+
+    function setupSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        statusElement.textContent = 'A böngésző nem támogatja a Google-alapú beszédfelismerést. Próbáld Chrome-ban.';
+        recognitionEnabled = false;
+        return;
+      }
+      recognition = new SpeechRecognition();
+      recognition.lang = 'hu-HU';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        recognitionRunning = true;
+        recognitionStarting = false;
+        if (!finished) statusElement.textContent = '● MAGYAR BESZÉDFELISMERÉS AKTÍV';
+      };
+      recognition.onresult = event => {
+        if (finished || erasing) return;
+        const finalParts = [], interimParts = [];
+        for (let i = 0; i < event.results.length; i++) {
+          const text = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalParts.push(text);
+          else interimParts.push(text);
+        }
+        // A SpeechRecognition minden eseményben újraküldheti az előző végleges
+        // eredményeket. A munkamenet elejétől számolunk, ezért nincs duplázás.
+        const finals = alignRecognized(
+          tokenize(finalParts.join(' ')), sessionBasePosition, sessionBaseMatches
+        );
+        confirmedMatches = finals.matched;
+        confirmedPosition = finals.position;
+        const preview = alignRecognized(
+          tokenize(interimParts.join(' ')), confirmedPosition, confirmedMatches
+        );
+        renderMatches(preview.matched);
+        if (isReadingComplete(preview.matched)) {
+          // A köztes eredményből is csak a cikk szavai kerülhetnek a jobb oldalra.
+          confirmedMatches = preview.matched;
+          confirmedPosition = preview.position;
+          onReadingFinished();
+        }
+      };
+      recognition.onerror = event => {
+        console.warn('Beszédfelismerési hiba:', event.error);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          recognitionEnabled = false;
+          statusElement.textContent = 'A mikrofon vagy a beszédfelismerés nincs engedélyezve.';
+        } else if (event.error === 'network') {
+          statusElement.textContent = 'A Google beszédfelismeréshez internetkapcsolat szükséges.';
+        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          statusElement.textContent = 'Beszédfelismerési hiba: ' + event.error;
+        }
+      };
+      recognition.onend = () => {
+        recognitionRunning = false;
+        recognitionStarting = false;
+        if (finished || erasing || !recognitionEnabled) return;
+        // Az utolsó ideiglenes eredmény nem kerül át automatikusan az új munkamenetbe.
+        renderMatches(confirmedMatches);
+        scheduleRestart(650);
+      };
+      startRecognition();
+    }
+
+    function drawWaveform() {
+      requestAnimationFrame(drawWaveform);
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      const dpr = window.devicePixelRatio || 1;
+      const pw = Math.round(width*dpr), ph = Math.round(height*dpr);
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      if (!analyser) return;
+      analyser.getByteTimeDomainData(audioData);
+      const gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, 'rgba(255,255,255,.4)');
+      gradient.addColorStop(.5, '#ffffff');
+      gradient.addColorStop(1, 'rgba(255,255,255,.4)');
+      ctx.beginPath();
+      const slice = width / (audioData.length - 1);
+      for (let i = 0; i < audioData.length; i++) {
+        const amplitude = (audioData[i] - 128) / 128;
+        const x = i * slice, y = height/2 + amplitude*height*.65;
+        if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = 'rgba(255,255,255,.78)';
+      ctx.shadowBlur = 25;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    async function startMicrophone() {
+      if (microphoneStarted || microphoneStarting) return;
+      microphoneStarting = true;
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('A mikrofonhoz localhost vagy HTTPS szükséges.');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioContext = new AudioContextClass();
+        await audioContext.resume();
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = .8;
+        const source = audioContext.createMediaStreamSource(stream);
+        source.connect(analyser);
+        audioData = new Uint8Array(analyser.frequencyBinCount);
+        microphoneStarted = true;
+        statusElement.textContent = '● MIKROFON AKTÍV';
+        setupSpeechRecognition();
+      } catch (error) {
+        console.error(error);
+        statusElement.textContent = 'Nem indult a mikrofon. Engedélyezd, majd kattints az oldalra. ' + (error.message || '');
+      } finally {
+        microphoneStarting = false;
+      }
+    }
+
+    drawWaveform();
+    window.addEventListener('load', startMicrophone);
+    document.addEventListener('click', () => {
+      if (!microphoneStarted) startMicrophone();
+      if (audioContext?.state === 'suspended') audioContext.resume();
+      if (microphoneStarted && recognitionEnabled) startRecognition();
+    });
+
+  </script>
+</body>
+</html>

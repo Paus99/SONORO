@@ -1,0 +1,2 @@
+Indítás: a mappában py -m http.server 8000, majd http://localhost:8000.
+Google SpeechRecognition Chrome-ban, hálózat szükséges. A Coolvetica betűtípusfájlt saját magadnak kell hozzáadni a fonts mappába.
